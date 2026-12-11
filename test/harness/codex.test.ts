@@ -26,6 +26,10 @@ test('Codex reconciles a carried balance and skips null info and repeated totals
     model: 'test-model-a',
     timestamp: '2026-01-01T00:00:04.000Z',
     source: { file, line: 4 },
+    toolCalls: [],
+    serviceTier: null,
+    speed: null,
+    compactedBefore: false,
     usage: {
       inputUncached: 60, cacheRead: 40, cacheWrite: 0, cacheWrite5m: null, cacheWrite1h: null, output: 20, reasoning: 5,
     },
@@ -44,6 +48,41 @@ test('Codex reconciles a carried balance and skips null info and repeated totals
       output_tokens: 67, reasoning_output_tokens: 13, total_tokens: 417,
     },
   });
+});
+
+test('Codex assigns tools to the following distinct usage and settles results by call ID', async () => {
+  const file = fileURLToPath(new URL('../fixtures/harness/codex-tools.jsonl', import.meta.url));
+  const { calls, warnings } = await parseCodex(file);
+
+  assert.deepEqual(warnings, ['No following usage for 1 tool call']);
+  assert.deepEqual(calls.map(({ source, compactedBefore }) => [source.line, compactedBefore]), [
+    [2, false], [13, true], [19, false], [23, true], [24, false], [31, false],
+  ]);
+  assert.deepEqual(calls[0]?.toolCalls, []);
+  assert.deepEqual(calls[1]?.toolCalls, [
+    { id: 'call-failed', name: 'exec_command', failed: true, spawnPromptHash: null, spawnedSessionId: null },
+    {
+      id: 'call-spawn', name: 'spawn_agent', failed: false,
+      spawnPromptHash: '2035acee70eeb3e8790189ca41fef3d9f58edb00b49eb5358df749ac3900b947',
+      spawnedSessionId: 'child-session',
+    },
+    { id: 'call-missing', name: 'edit', failed: null, spawnPromptHash: null, spawnedSessionId: null },
+    { id: 'call-shell', name: 'local_shell', failed: false, spawnPromptHash: null, spawnedSessionId: null },
+    { id: 'call-mcp', name: 'test_tool', failed: true, spawnPromptHash: null, spawnedSessionId: null },
+    { id: 'call-opaque', name: 'lookup', failed: null, spawnPromptHash: null, spawnedSessionId: null },
+  ]);
+  assert.deepEqual(calls[2]?.toolCalls, []);
+  assert.deepEqual(calls[3]?.toolCalls, [
+    {
+      id: 'call-unlinked', name: 'spawn_agent', failed: null,
+      spawnPromptHash: '9b90887d1e2510b2cd18a645d0199bb0223bdd82d106bbe1f61373d444fb00b2',
+      spawnedSessionId: null,
+    },
+  ]);
+  assert.deepEqual(calls[4]?.toolCalls, []);
+  assert.deepEqual(calls[5]?.toolCalls.map(({ id, failed }) => [id, failed]), [
+    ['call-script-good', false], ['call-script-bad', true], ['call-script-exit', true],
+  ]);
 });
 
 test('Codex warns on reconciliation failure, filename mismatch and positive cache writes', async () => {

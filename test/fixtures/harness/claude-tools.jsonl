@@ -1,0 +1,14 @@
+{"type":"assistant","sessionId":"session-main","timestamp":"2026-01-01T00:00:01.000Z","message":{"id":"msg-one","usage":{"input_tokens":4,"output_tokens":5},"content":[{"type":"tool_use","id":"read-failed","name":"Read"},{"type":"tool_use","id":"read-successful","name":"Read"}]}}
+{"type":"assistant","sessionId":"session-main","message":{"id":"msg-one","content":[{"type":"tool_use","id":"read-successful","name":"Read"},{"type":"tool_use","id":"spawn-linked","name":"Agent","input":{"prompt":"  inspect\t sample\n data  "}},{"type":"tool_use","id":"read-unknown","name":"Read"}]}}
+{"type":"assistant","sessionId":"session-main","message":{"id":"msg-one","content":[{"type":"tool_use","id":"spawn-legacy","name":"Task","input":{"prompt":"review  sample output"}},{"type":"tool_use","id":"spawn-unlinked","name":"Agent","input":{"prompt":"follow up"}}]}}
+{"type":"user","sessionId":"session-main","message":{"content":[{"type":"tool_result","tool_use_id":"read-failed","is_error":true},{"type":"tool_result","tool_use_id":"read-successful"}]}}
+{"type":"system","subtype":"compact_boundary","sessionId":"session-main"}
+{"type":"user","isCompactSummary":true,"sessionId":"session-main"}
+{"type":"assistant","sessionId":"session-main","timestamp":"2026-01-01T00:00:07.000Z","message":{"id":"msg-one","usage":{"input_tokens":4,"output_tokens":5}}}
+{"type":"assistant","sessionId":"session-main","timestamp":"2026-01-01T00:00:08.000Z","message":{"id":"msg-two","usage":{"input_tokens":7,"output_tokens":1}}}
+{"type":"assistant","sessionId":"session-main","timestamp":"2026-01-01T00:00:09.000Z","message":{"id":"msg-three","usage":{"input_tokens":8,"output_tokens":1}}}
+{"type":"user","isCompactSummary":true,"sessionId":"session-main"}
+{"type":"assistant","sessionId":"session-main","timestamp":"2026-01-01T00:00:11.000Z","message":{"id":"msg-four","usage":{"input_tokens":7,"output_tokens":1}}}
+{"type":"assistant","sessionId":"session-main","timestamp":"2026-01-01T00:00:12.000Z","message":{"id":"msg-five","usage":{"input_tokens":8,"output_tokens":1}}}
+{"type":"user","sessionId":"session-main","toolUseResult":{"agentId":"test"},"message":{"content":[{"type":"tool_result","tool_use_id":"spawn-linked","is_error":false}]}}
+{"type":"user","sessionId":"session-main","message":{"content":[{"type":"tool_result","tool_use_id":"spawn-legacy","content":[{"type":"text","text":"agentId: legacy (for resuming the agent)"}]}]}}

@@ -32,6 +32,27 @@ export interface SourceRef {
   line: number;
 }
 
+/** A tool call the model issued in a call's response. */
+export interface ToolCallRef {
+  /** Harness-native tool call id (e.g. Anthropic `tool_use.id`, Codex `call_id`). */
+  id: string;
+  name: string;
+  /**
+   * True when the harness log reports the result as an error (Anthropic `is_error`,
+   * non-zero exit code, explicit failure). False on explicit success. Null when no result
+   * or no outcome was logged.
+   */
+  failed: boolean | null;
+  /**
+   * For a sub-agent spawn: SHA-256 hex of the spawn instructions after whitespace
+   * normalization (trim, collapse runs of whitespace to one space). Null otherwise.
+   * The instructions themselves are never stored.
+   */
+  spawnPromptHash: string | null;
+  /** For a sub-agent spawn: the spawned session id, when the log links it. */
+  spawnedSessionId: string | null;
+}
+
 /** One request to a model, as reported by the harness's own session log. */
 export interface ModelCall {
   harness: HarnessId;
@@ -47,6 +68,17 @@ export interface ModelCall {
   /** ISO-8601 timestamp of the call's completion as logged. */
   timestamp: string;
   usage: CallUsage;
+  /** Provider service tier as logged (e.g. Anthropic `standard`, OpenAI `default`/`priority`). Null if not logged. */
+  serviceTier: string | null;
+  /** Output speed mode as logged (e.g. Anthropic `standard` / `fast`). Null if not logged. */
+  speed: string | null;
+  /** Tool calls issued in this call's response, in order. Empty when none. */
+  toolCalls: ToolCallRef[];
+  /**
+   * True when the harness logged a context compaction (or other history rewrite) between
+   * the previous call of this session and this one.
+   */
+  compactedBefore: boolean;
   source: SourceRef;
 }
 

@@ -26,6 +26,10 @@ test('Claude Code keeps the last usage-bearing row per session and message', asy
     model: 'test-claude',
     timestamp: '2026-01-01T00:00:05.000Z',
     source: { file, line: 5 },
+    toolCalls: [],
+    serviceTier: null,
+    speed: null,
+    compactedBefore: false,
     usage: {
       inputUncached: 11, cacheRead: 7, cacheWrite: 9, cacheWrite5m: 4, cacheWrite1h: 5, output: 13, reasoning: 3,
     },
@@ -35,6 +39,37 @@ test('Claude Code keeps the last usage-bearing row per session and message', asy
   assert.equal(warnings.length, 2);
   assert.match(warnings[0]!, /Conflicting usage for message msg-three at lines 6 and 7/);
   assert.match(warnings[1]!, /^Excluded 1 synthetic row$/);
+});
+
+test('Claude Code collects split tool blocks and resolves results after emission', async () => {
+  const file = fileURLToPath(new URL('../fixtures/harness/claude-tools.jsonl', import.meta.url));
+  const { calls, warnings } = await parseClaudeCode(file);
+
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(calls.map(({ callKey, compactedBefore }) => [callKey, compactedBefore]), [
+    ['msg-one', false], ['msg-two', true], ['msg-three', false], ['msg-four', true], ['msg-five', false],
+  ]);
+  assert.deepEqual(calls[0]?.toolCalls, [
+    { id: 'read-failed', name: 'Read', failed: true, spawnPromptHash: null, spawnedSessionId: null },
+    { id: 'read-successful', name: 'Read', failed: false, spawnPromptHash: null, spawnedSessionId: null },
+    {
+      id: 'spawn-linked', name: 'Agent', failed: false,
+      spawnPromptHash: '2035acee70eeb3e8790189ca41fef3d9f58edb00b49eb5358df749ac3900b947',
+      spawnedSessionId: 'agent-test',
+    },
+    { id: 'read-unknown', name: 'Read', failed: null, spawnPromptHash: null, spawnedSessionId: null },
+    {
+      id: 'spawn-legacy', name: 'Task', failed: false,
+      spawnPromptHash: 'b017e241c66e6e36764227b9d3ee4c2602ca317178e05f556ad010b76bf5e6dc',
+      spawnedSessionId: 'agent-legacy',
+    },
+    {
+      id: 'spawn-unlinked', name: 'Agent', failed: null,
+      spawnPromptHash: '9b90887d1e2510b2cd18a645d0199bb0223bdd82d106bbe1f61373d444fb00b2',
+      spawnedSessionId: null,
+    },
+  ]);
+  assert.ok(calls.slice(1).every(({ toolCalls }) => toolCalls.length === 0));
 });
 
 test('Claude Code distinguishes unknown usage from reported zeros', async () => {
