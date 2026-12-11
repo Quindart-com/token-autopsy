@@ -4,6 +4,11 @@ import { count, label, money, renderReport, renderWaste, wasteReport } from './a
 import { buildTaskAutopsy } from './app/task.ts';
 import { AppTaskReader } from './app/task-reader.ts';
 import { listTasks } from './app/tasks.ts';
+import { corpusDirectory, loadCorpus } from './bench/corpus.ts';
+import { createBenchHarness, runProcess } from './bench/harness.ts';
+import { runBenchmark } from './bench/runner.ts';
+import { renderSummary, summarizeDirectory } from './bench/summary.ts';
+import type { HarnessId } from './core/types.ts';
 import { serveMcp } from './mcp/server.ts';
 import { ingest } from './store/ingest.ts';
 import { openStore } from './store/store.ts';
@@ -16,8 +21,11 @@ const help = `Usage: token-autopsy <command> [options]
   waste --task <threadId>
   calibrate --harness claude-code|codex --cwd <dir> [--model <id>]
   mcp
+  bench run --harness <harness[:model]>... [--task <id>...] [--reps N] --out <dir> [--store <path>] --yes
+  bench summarize <dir> [--json]
+  bench validate
 
-Options available on every command:
+Options available on Mode 1 commands:
   --store <path>       Override the local SQLite store
   --t3-db <path>       Override the read-only T3 database
   --claude-root <dir>  Override the Claude Code projects log root
@@ -39,6 +47,89 @@ const flags = ['--json', '--no-children', '--no-ingest', '--help', '-h'];
 const globals = ['--store', '--t3-db', '--claude-root', '--codex-root', '--json'];
 
 class UsageError extends Error {}
+
+async function bench(args: string[]): Promise<void> {
+  const [action, ...options] = args;
+  if (options.includes('--help') || options.includes('-h') || action === '--help' || action === '-h') {
+    console.log(help);
+    return;
+  }
+  if (action === 'validate' && options.length === 0) {
+    const result = await runProcess(process.execPath, ['validate.mjs'], { cwd: corpusDirectory, timeoutSeconds: 90 });
+    process.stdout.write(result.stdout);
+    process.stderr.write(result.stderr);
+    if (result.exitCode !== 0 || result.timedOut) throw new Error('Benchmark corpus validation failed.');
+    return;
+  }
+  if (action === 'summarize') {
+    const directories = options.filter(option => option !== '--json');
+    const directory = directories[0];
+    if (directories.length !== 1 || !directory || directory.startsWith('--') || options.length > 2) {
+      throw new UsageError('Expected bench summarize <dir> [--json].');
+    }
+    const summary = await summarizeDirectory(directory);
+    console.log(options.includes('--json') ? JSON.stringify(summary) : renderSummary(summary));
+    return;
+  }
+  if (action !== 'run') throw new UsageError('Expected bench run, bench summarize, or bench validate.');
+
+  const selections: { id: HarnessId; model: string | null }[] = [];
+  const taskIds = new Set<string>();
+  const singleton = new Map<string, string>();
+  for (let index = 0; index < options.length; index++) {
+    const option = options[index]!;
+    if (!['--yes', '--harness', '--task', '--reps', '--out', '--store'].includes(option)) {
+      throw new UsageError(`Unexpected argument ${option}.`);
+    }
+    if (singleton.has(option)) throw new UsageError(`Duplicate option ${option}.`);
+    const value = option === '--yes' ? '' : options[++index];
+    if (value === undefined || option !== '--yes' && (!value.trim() || value.startsWith('--'))) {
+      throw new UsageError(`Expected a value after ${option}.`);
+    }
+    if (option === '--harness') {
+      const colon = value.indexOf(':');
+      const id = colon === -1 ? value : value.slice(0, colon);
+      const model = colon === -1 ? null : value.slice(colon + 1);
+      if (id !== 'claude-code' && id !== 'codex' || model !== null && !model.trim()) {
+        throw new UsageError('Expected --harness claude-code[:model] or codex[:model].');
+      }
+      if (selections.some(selection => selection.id === id && selection.model === model)) {
+        throw new UsageError(`Duplicate harness selection ${value}.`);
+      }
+      selections.push({ id, model });
+    } else if (option === '--task') taskIds.add(value);
+    else singleton.set(option, value);
+  }
+  const outDir = singleton.get('--out');
+  if (!outDir || selections.length === 0) throw new UsageError('Expected --out <dir> and at least one --harness.');
+  const reps = singleton.get('--reps') ?? '1';
+  const repetitions = Number(reps);
+  if (!/^\d+$/.test(reps) || !Number.isSafeInteger(repetitions) || repetitions < 1) {
+    throw new UsageError('Expected --reps to be a positive integer.');
+  }
+  console.error('Benchmarking runs real agents and spends money.');
+  if (!singleton.has('--yes')) throw new UsageError('Pass --yes to run the benchmark.');
+
+  const corpus = await loadCorpus();
+  const tasks = taskIds.size === 0 ? corpus : [...taskIds].map(id => {
+    const task = corpus.find(entry => entry.id === id);
+    if (task === undefined) throw new UsageError(`Unknown benchmark task ${id}.`);
+    return task;
+  });
+  const implementations = new Map<HarnessId, ReturnType<typeof createBenchHarness>>();
+  const harnesses = selections.map(({ id, model }) => {
+    const harness = implementations.get(id) ?? createBenchHarness(id);
+    implementations.set(id, harness);
+    return { harness, model };
+  });
+  const store = openStore(singleton.get('--store'));
+  try {
+    const results = await runBenchmark({ tasks, harnesses, repetitions, outDir, store, commandLine: ['token-autopsy', 'bench', ...args] });
+    console.log(`Archived ${count(results.length)} benchmark attempts in ${label(outDir)}.`);
+  } finally {
+    store.close();
+  }
+}
 
 function parse(args: string[]) {
   let command: Command | undefined;
@@ -86,6 +177,10 @@ function parse(args: string[]) {
 }
 
 async function main(args: string[]): Promise<void> {
+  if (args[0] === 'bench') {
+    await bench(args.slice(1));
+    return;
+  }
   const parsed = parse(args);
   if (parsed === null) {
     console.log(help);

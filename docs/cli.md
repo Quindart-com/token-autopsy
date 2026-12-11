@@ -15,6 +15,7 @@ Each invocation of a command with `--json` produces one JSON object on stdout.
 | `report` | `task`, `runs`, `children`, `autopsy`, `coverage` |
 | `waste` | `task`, `taxonomyVersion`, `priceTableVersion`, `rules`, `lines`, `totals`, `coverage` |
 | `calibrate` | `harness`, `harnessVersion`, `model`, `projectPath`, `prefixTokens`, `measuredAt`, `source`, `sessionId` |
+| `bench summarize` | `tasks` and `overall` comparison groups |
 
 `tasks` defaults to 20 results, newest first. Its `--since` filter accepts an ISO date or a timestamp with a timezone and includes results at the boundary. `ingest`, `tasks`, `report`, and `waste` refresh the store incrementally. `report --no-ingest` uses the existing store.
 
@@ -33,6 +34,16 @@ For app integrations, construct an `AppTaskReader` to expose the provider sessio
 `rules` contains `ruleId`, `definition`, `bound`, `tokens` (the combined count), `cost`, `knownCost`, and `share` of total task cost. `lines` uses the report's cost-line structure and only contains waste rules. Both lists sort by known cost descending. `totals` contains `cost` (complete waste attribution when available), `knownCost`, `taskCost`, and `shareOfTotalCost` (known waste divided by total task cost, or null when the denominator is missing or zero).
 
 Calibration starts one new non-interactive session and can incur charges. The command writes its notice to stderr. It measures only the first reported call. The log must report all three counts needed for its context size. A report matches calibrations using the logged harness version, the reported model, and the working directory from the log when available. The task's T3 project path supplies the directory when the log omits it.
+
+## Benchmarks
+
+```text
+token-autopsy bench run --harness claude-code[:model] --harness codex[:model] [--task id ...] [--reps N] --out <dir> [--store path] --yes
+token-autopsy bench summarize <dir> [--json]
+token-autopsy bench validate
+```
+
+Repeat `--harness` to compare configurations and `--task` to select corpus tasks. The defaults are all six tasks and one repetition per configuration. `bench run` prints a spending notice and requires `--yes` before opening the store or starting the harnesses. Choose an output directory for the archives. `bench summarize` reads its `results.jsonl` and `bench validate` checks each starter and reference solution locally. See [benchmarking methodology](benchmarking.md) for grading, archives, and how unknown costs affect the comparison.
 
 ## MCP over stdio
 
