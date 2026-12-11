@@ -1,0 +1,19 @@
+{
+  "name": "token-autopsy",
+  "version": "0.0.0",
+  "description": "Unit-economics instrument for AI agents: task cost, waste, and harness comparison.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "bin": { "token-autopsy": "dist/cli.js" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "node --no-warnings --test \"test/**/*.test.ts\"",
+    "cli": "node --no-warnings src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.0.2"
+  }
+}
