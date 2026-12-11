@@ -1,0 +1,32 @@
+{"type":"session_meta","payload":{"id":"test-session"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:02.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":10,"output_tokens":1}}}}
+{"type":"compacted","payload":{"message":"Test compaction"}}
+{"type":"response_item","payload":{"type":"compaction"}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-failed","name":"exec_command"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:06.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":10,"output_tokens":1}}}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-spawn","name":"spawn_agent","arguments":"{\"message\":\" inspect\\t sample\\n data \"}"}}
+{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-missing","name":"edit"}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-failed","name":"exec_command"}}
+{"type":"response_item","payload":{"type":"local_shell_call","call_id":"call-shell"}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-mcp","name":"test_tool"}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-opaque","name":"lookup"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:13.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":20,"output_tokens":2}}}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-failed","output":"{\"metadata\":{\"exit_code\":2}}"}}
+{"type":"event_msg","payload":{"type":"item_completed","item":{"type":"SubAgentActivity","kind":"started","id":"call-spawn","agent_thread_id":"child-session"}}}
+{"type":"event_msg","payload":{"type":"exec_command_end","call_id":"call-shell","exit_code":0}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-mcp","output":[{"type":"text","text":"{\"isError\":true,\"content\":[]}"}]}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-opaque","output":"Text with no explicit status.\nProcess exited with code 2"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:19.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":30,"output_tokens":3}}}}
+{"type":"event_msg","payload":{"type":"context_compacted"}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-unlinked","name":"spawn_agent","arguments":"{\"instructions\":\"follow up\"}"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-unlinked","output":"{\"task_name\":\"test\"}"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:23.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":40,"output_tokens":4}}}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:24.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":50,"output_tokens":5}}}}
+{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-script-good","name":"exec"}}
+{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-script-bad","name":"exec"}}
+{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"call-script-exit","name":"exec"}}
+{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-script-good","output":[{"type":"input_text","text":"Script completed\nWall time 0.1s\nOutput:\n"}]}}
+{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-script-bad","output":[{"type":"input_text","text":"Script failed\nWall time 0.1s\nOutput:\n"}]}}
+{"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-script-exit","output":[{"type":"input_text","text":"Script completed\nWall time 0.1s\nOutput:\n"},{"type":"input_text","text":"{\"exit_code\":1,\"output\":\"example\"}"}]}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:31.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"output_tokens":1},"total_token_usage":{"input_tokens":60,"output_tokens":6}}}}
+{"type":"response_item","payload":{"type":"function_call","call_id":"call-unmetered","name":"lookup"}}

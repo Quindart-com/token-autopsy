@@ -1,8 +1,10 @@
 import { basename } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import type { ModelCall } from '../../core/types.ts';
+import type { ModelCall, ToolCallRef } from '../../core/types.ts';
+import { mergeToolOutcome, parseToolJson, readToolOutcome, type CodexToolOutcome } from './codex-tools.ts';
 import { asRecord, readLogRows } from './discover.ts';
 import { codexCounterNames, tokenCount, type CodexCounters, type CodexParseResult } from './result.ts';
+import { hashSpawnPrompt, nonemptyString } from './tool-calls.ts';
 
 function readCounters(raw: Record<string, unknown> | null): CodexCounters {
   return {
@@ -13,10 +15,6 @@ function readCounters(raw: Record<string, unknown> | null): CodexCounters {
     reasoning_output_tokens: tokenCount(raw?.reasoning_output_tokens),
     total_tokens: tokenCount(raw?.total_tokens),
   };
-}
-
-function nonemptyString(value: unknown): string | null {
-  return typeof value === 'string' && value ? value : null;
 }
 
 export async function parseCodex(file: string): Promise<CodexParseResult> {
@@ -33,15 +31,21 @@ export async function parseCodex(file: string): Promise<CodexParseResult> {
   // that opens with the session's carried balance. Rows carry a session-wide `ordinal`, so it, not the
   // physical line, keys a call uniquely across segments.
   const calls: (Omit<ModelCall, 'sessionId' | 'callKey' | 'parentSessionId' | 'isSubagent'> & { ordinal: number | null })[] = [];
+  const tools = new Map<string, ToolCallRef>();
+  const outcomes = new Map<string, CodexToolOutcome>();
+  let pendingTools: ToolCallRef[] = [];
+  let compactedBefore = false;
   let metadataId: string | null = null;
   let parentSessionId: string | null = null;
   let isSubagent = false;
   let model: string | null = null;
+  let serviceTier: string | null = null;
   let previousTotal: CodexCounters | null = null;
   let sawUsage = false;
   let sawCacheWrite = false;
 
   for await (const { row, line } of readLogRows(file, result)) {
+    if (row.type === 'compacted') compactedBefore = true;
     const payload = asRecord(row.payload);
     if (!payload) continue;
 
@@ -53,6 +57,52 @@ export async function parseCodex(file: string): Promise<CodexParseResult> {
       isSubagent ||= parentSessionId !== null || payload.source === 'subagent' || (subagent != null && subagent !== false);
     }
     if (row.type === 'turn_context') model = nonemptyString(payload.model) ?? model;
+    // The service tier in effect is logged with thread settings; it applies to later calls.
+    serviceTier = nonemptyString(asRecord(payload.thread_settings)?.service_tier) ?? serviceTier;
+
+    if (row.type === 'response_item') {
+      if (payload.type === 'compaction' || payload.type === 'compacted') compactedBefore = true;
+      const id = nonemptyString(payload.call_id);
+      if (!id) continue;
+      if (payload.type === 'function_call' || payload.type === 'custom_tool_call' || payload.type === 'local_shell_call') {
+        const name = nonemptyString(payload.name) ?? (payload.type === 'local_shell_call' ? 'local_shell' : null);
+        if (!name || tools.has(id)) continue;
+        const args = name === 'spawn_agent' ? parseToolJson(payload.arguments ?? payload.input) : null;
+        const tool: ToolCallRef = {
+          id,
+          name,
+          failed: null,
+          spawnPromptHash: hashSpawnPrompt(args?.message ?? args?.instructions ?? args?.prompt),
+          spawnedSessionId: null,
+        };
+        tools.set(id, tool);
+        pendingTools.push(tool);
+      } else if (payload.type === 'function_call_output' || payload.type === 'custom_tool_call_output'
+        || payload.type === 'local_shell_call_output') {
+        mergeToolOutcome(outcomes, id, readToolOutcome(payload, true, tools.get(id)?.name));
+      }
+      continue;
+    }
+
+    if (row.type === 'event_msg') {
+      if (payload.type === 'context_compacted') compactedBefore = true;
+      if (payload.type === 'exec_command_end' || payload.type === 'collab_agent_spawn_end') {
+        const id = nonemptyString(payload.call_id);
+        if (id) mergeToolOutcome(outcomes, id, readToolOutcome(payload, false));
+      }
+      if (payload.type === 'item_completed') {
+        const item = asRecord(payload.item);
+        if (item?.type === 'ContextCompaction') compactedBefore = true;
+        const id = nonemptyString(item?.id);
+        if (id && item) {
+          if (item.type === 'SubAgentActivity' && item.kind === 'started') {
+            mergeToolOutcome(outcomes, id, { failed: false, spawnedSessionId: nonemptyString(item.agent_thread_id) });
+          } else if (item.type === 'CommandExecution' || item.type === 'McpToolCall' || item.type === 'CollabAgentToolCall') {
+            mergeToolOutcome(outcomes, id, readToolOutcome(item, false));
+          }
+        }
+      }
+    }
     if (row.type !== 'event_msg' || payload.type !== 'token_count') continue;
 
     const info = asRecord(payload.info);
@@ -109,16 +159,26 @@ export async function parseCodex(file: string): Promise<CodexParseResult> {
             output: last.output_tokens,
             reasoning: last.reasoning_output_tokens,
           },
+          serviceTier,
+          speed: null,
+          toolCalls: pendingTools,
+          compactedBefore,
           source: { file, line },
           ordinal: Number.isSafeInteger(row.ordinal) ? (row.ordinal as number) : null,
         });
       } else {
         warnings.push(`Usage at line ${line} has no timestamp`);
       }
+      // A repeated counter is a snapshot of existing usage. Only new usage consumes pending items.
+      pendingTools = [];
+      compactedBefore = false;
     }
     previousTotal = total;
   }
 
+  if (pendingTools.length) {
+    warnings.push(`No following usage for ${pendingTools.length} tool ${pendingTools.length === 1 ? 'call' : 'calls'}`);
+  }
   if (!sawUsage && previousTotal) totals.opening = { ...previousTotal };
   for (const name of codexCounterNames) {
     const opening = totals.opening[name];
@@ -135,6 +195,11 @@ export async function parseCodex(file: string): Promise<CodexParseResult> {
   }
   const sessionId = metadataId ?? filenameId;
   if (sessionId) {
+    for (const [id, tool] of tools) {
+      const outcome = outcomes.get(id);
+      tool.failed = outcome?.failed ?? null;
+      if (tool.name === 'spawn_agent') tool.spawnedSessionId = outcome?.spawnedSessionId ?? null;
+    }
     result.calls = calls.map(({ ordinal, ...call }) => ({
       ...call,
       sessionId,
