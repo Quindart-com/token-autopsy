@@ -36,7 +36,9 @@ export function protectedFiles(workspace, record, hashes) {
     changed.length ? `Missing or modified: ${changed.join(', ')}` : 'Protected files match the starter.');
 }
 
-export function runNode(directory, args, { input, timeout = 2000, read = [] } = {}) {
+// Process limits only guard against hangs; they include Node startup, which varies widely between
+// machines, so they are generous. Speed requirements are measured inside the process (budgetMs).
+export function runNode(directory, args, { input, timeout = 10000, read = [] } = {}) {
   // The permission model checks resolved paths; temp folders are symlinks on some systems
   // (e.g. /var -> /private/var), so grant and run from the real path.
   const workspace = realpathSync(directory);
@@ -58,14 +60,16 @@ export function runNode(directory, args, { input, timeout = 2000, read = [] } = 
 const callModule = `
   import { readFileSync } from 'node:fs';
   import { isDeepStrictEqual } from 'node:util';
-  const { exportName, inputs, errorMessage, arrayContract } = JSON.parse(readFileSync(0, 'utf8'));
+  const { exportName, inputs, errorMessage, arrayContract, budgetMs } = JSON.parse(readFileSync(0, 'utf8'));
   const module = await import(process.argv[1]);
   const fn = module[exportName];
   if (typeof fn !== 'function') throw new Error('Missing function export');
   const results = inputs.map(args => {
     const original = arrayContract ? [...args[0]] : undefined;
     try {
+      const started = performance.now();
       const value = fn(...args);
+      if (budgetMs != null && performance.now() - started > budgetMs) return { overBudget: true };
       if (arrayContract && (!Array.isArray(value) || value === args[0] ||
           !isDeepStrictEqual(args[0], original))) return { arrayContract: false };
       return typeof value === 'undefined' ? { undefined: true } : { value };
@@ -80,7 +84,7 @@ const callModule = `
 `;
 
 export function functionCases(workspace, record, id, entry, exportName, cases, {
-  errorMessage, arrayContract, timeout,
+  errorMessage, arrayContract, timeout, budgetMs,
 } = {}) {
   const path = join(workspace, entry);
   if (!regularFile(path)) {
@@ -89,7 +93,7 @@ export function functionCases(workspace, record, id, entry, exportName, cases, {
   }
   const result = runNode(workspace, ['--input-type=module', '--eval', callModule, pathToFileURL(path).href], {
     timeout,
-    input: JSON.stringify({ exportName, errorMessage, arrayContract, inputs: cases.map(([args]) => args) }),
+    input: JSON.stringify({ exportName, errorMessage, arrayContract, budgetMs, inputs: cases.map(([args]) => args) }),
   });
   if (result.status !== 0) {
     record(id, false, result.error?.code === 'ETIMEDOUT' ? 'Exceeded the time limit.' : 'Module execution failed.');
@@ -100,6 +104,10 @@ export function functionCases(workspace, record, id, entry, exportName, cases, {
     actual = JSON.parse(result.stdout);
   } catch {
     record(id, false, 'Module produced unexpected output.');
+    return;
+  }
+  if (Array.isArray(actual) && actual.some(outcome => outcome?.overBudget)) {
+    record(id, false, `Exceeded the time limit of ${budgetMs} ms.`);
     return;
   }
   const pass = isDeepStrictEqual(actual, cases.map(([, expected]) => expected));

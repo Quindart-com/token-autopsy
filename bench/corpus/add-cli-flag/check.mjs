@@ -17,7 +17,7 @@ grade((workspace, record) => {
     const script = join(workspace, 'lines.mjs');
     const check = (id, cases) => {
       const pass = regularFile(script) && cases.every(([args, status, stdout, stderr]) => {
-        const actual = runNode(workspace, [script, ...args], { read: [fixtures], timeout: 1500 });
+        const actual = runNode(workspace, [script, ...args], { read: [fixtures] });
         return actual.status === status && actual.stdout === stdout && actual.stderr === stderr;
       });
       record(id, pass, pass ? 'All exit codes and output matched.' : 'An invocation differed from the required result.');
