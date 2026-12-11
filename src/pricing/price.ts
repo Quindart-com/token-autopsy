@@ -44,7 +44,16 @@ function unsupportedMode(rate: PriceRate, serviceTier: string | null, speed: str
   return null;
 }
 
-export function priceCall({ model, usage, serviceTier, speed }: ModelCall): CallPrice {
+export function priceCall(call: ModelCall): CallPrice {
+  return priceCallWithRates(call).price;
+}
+
+/** Returns the selected call rates alongside the price, including partial and unknown prices. */
+export function priceCallWithRates({ model, usage, serviceTier, speed }: ModelCall): {
+  price: CallPrice;
+  ratesPerMTok: Record<keyof TokenRates, number> | null;
+  totalNanodollars: bigint | null;
+} {
   const matched = matchRate(model);
   const modeReason = matched ? unsupportedMode(matched.rate, serviceTier, speed) : null;
   const rates = matched && modeReason === null ? selectTier(matched.rate, usage) : null;
@@ -77,10 +86,22 @@ export function priceCall({ model, usage, serviceTier, speed }: ModelCall): Call
   else if (!noUntypedWrites) result.reason = 'unknown-cache-write-cost';
   else if (inputCost === null || readCost === null || outputCost === null) result.reason = 'unknown-usage';
 
+  let totalNanodollars: bigint | null = null;
   if (noUntypedWrites && inputCost !== null && readCost !== null && outputCost !== null &&
     (write5mCost !== null || cacheWrite5m === null) && (write1hCost !== null || cacheWrite1h === null) &&
     !tierUnknown && modeReason === null) {
-    result.total = dollars(inputCost + readCost + (write5mCost ?? 0n) + (write1hCost ?? 0n) + outputCost);
+    totalNanodollars = inputCost + readCost + (write5mCost ?? 0n) + (write1hCost ?? 0n) + outputCost;
+    result.total = dollars(totalNanodollars);
   }
-  return result;
+  return {
+    price: result,
+    totalNanodollars,
+    ratesPerMTok: rates === null ? null : {
+      inputUncached: Number(rates.inputUncached) / 1_000,
+      cacheRead: Number(rates.cacheRead) / 1_000,
+      cacheWrite5m: Number(rates.cacheWrite5m) / 1_000,
+      cacheWrite1h: Number(rates.cacheWrite1h) / 1_000,
+      output: Number(rates.output) / 1_000,
+    },
+  };
 }
