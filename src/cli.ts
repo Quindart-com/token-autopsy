@@ -9,6 +9,9 @@ import { createBenchHarness, runProcess } from './bench/harness.ts';
 import { runBenchmark } from './bench/runner.ts';
 import { renderSummary, summarizeDirectory } from './bench/summary.ts';
 import type { HarnessId } from './core/types.ts';
+import { buildIndex } from './index/build.ts';
+import { readResultSet, readSnapshot, saveSnapshot } from './index/files.ts';
+import { renderIndex } from './index/render.ts';
 import { serveMcp } from './mcp/server.ts';
 import { ingest } from './store/ingest.ts';
 import { openStore } from './store/store.ts';
@@ -24,6 +27,8 @@ const help = `Usage: token-autopsy <command> [options]
   bench run --harness <harness[:model]>... [--task <id>...] [--reps N] --out <dir> [--store <path>] --yes
   bench summarize <dir> [--json]
   bench validate
+  index build <benchmark dir>... --out <snapshot.json> [--history <history.jsonl>]
+  index show <snapshot.json> [--json]
 
 Options available on Mode 1 commands:
   --store <path>       Override the local SQLite store
@@ -131,6 +136,42 @@ async function bench(args: string[]): Promise<void> {
   }
 }
 
+async function indexCommand(args: string[]): Promise<void> {
+  const [action, ...options] = args;
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log(help);
+    return;
+  }
+  if (action === 'show') {
+    const paths = options.filter(option => option !== '--json');
+    const path = paths[0];
+    if (paths.length !== 1 || !path?.trim() || path.startsWith('--') || options.length > 2) {
+      throw new UsageError('Expected index show <snapshot.json> [--json].');
+    }
+    console.log(renderIndex(await readSnapshot(path), options.includes('--json')));
+    return;
+  }
+  if (action !== 'build') throw new UsageError('Expected index build or index show.');
+
+  const directories: string[] = [];
+  const paths = new Map<string, string>();
+  for (let index = 0; index < options.length; index++) {
+    const option = options[index]!;
+    if (option === '--out' || option === '--history') {
+      if (paths.has(option)) throw new UsageError(`Duplicate option ${option}.`);
+      const value = options[++index];
+      if (!value?.trim() || value.startsWith('--')) throw new UsageError(`Expected a value after ${option}.`);
+      paths.set(option, value);
+    } else if (option.trim() && !option.startsWith('--')) directories.push(option);
+    else throw new UsageError(`Unexpected argument ${option}.`);
+  }
+  const out = paths.get('--out');
+  if (!out || directories.length === 0) throw new UsageError('Expected at least one benchmark directory and --out <snapshot.json>.');
+  const snapshot = buildIndex(await Promise.all(directories.map(readResultSet)));
+  await saveSnapshot(snapshot, out, paths.get('--history'));
+  console.log(renderIndex(snapshot));
+}
+
 function parse(args: string[]) {
   let command: Command | undefined;
   const options = new Map<string, string>();
@@ -179,6 +220,10 @@ function parse(args: string[]) {
 async function main(args: string[]): Promise<void> {
   if (args[0] === 'bench') {
     await bench(args.slice(1));
+    return;
+  }
+  if (args[0] === 'index') {
+    await indexCommand(args.slice(1));
     return;
   }
   const parsed = parse(args);
