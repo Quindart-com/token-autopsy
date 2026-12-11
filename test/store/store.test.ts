@@ -10,22 +10,36 @@ function source(file: string): SourceFile {
   return { file, harness: 'claude-code', size: 10, mtimeMs: 1.25 };
 }
 
-test('opening a store repeatedly applies schema v1 and refuses a higher version', (t) => {
+test('upgrades v1 to v2 in place, retains calibrations on reopen, and refuses a higher version', (t) => {
   const path = join(temporaryDirectory(t), 'nested', 'store.sqlite');
   const call = modelCall('session.jsonl');
   const store = openStore(path);
   store.replaceSource(source(call.source.file), { calls: [call], skippedLines: 0, warnings: [] });
   store.close();
+
+  const v1 = new DatabaseSync(path);
+  v1.exec("DROP TABLE calibrations; UPDATE meta SET value = '1' WHERE key = 'schema_version'");
+  v1.close();
   const reopened = openStore(path);
   assert.deepEqual(reopened.readCalls(), [call]);
+  assert.deepEqual(reopened.listCalibrations(), []);
+  const calibration = {
+    harness: 'claude-code' as const, harnessVersion: '2.1.5', model: 'claude-sonnet-4-6', projectPath: '/fixture',
+    prefixTokens: 10_005, measuredAt: '2026-12-11T00:00:00.000Z', source: 'fixture:1', sessionId: 'fixture',
+  };
+  reopened.insertCalibration(calibration);
   reopened.close();
 
+  const v2 = openStore(path);
+  assert.deepEqual(v2.listCalibrations().map(row => ({ ...row })), [calibration]);
+  v2.close();
+
   const db = new DatabaseSync(path);
-  assert.equal(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value, '1');
-  db.exec("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
-  assert.throws(() => openStore(path), /Unsupported store schema version 2/);
-  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM calls').get()?.count, 1);
   assert.equal(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value, '2');
+  db.exec("UPDATE meta SET value = '3' WHERE key = 'schema_version'");
+  assert.throws(() => openStore(path), /Unsupported store schema version 3/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM calls').get()?.count, 1);
+  assert.equal(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value, '3');
   db.close();
 });
 

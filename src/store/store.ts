@@ -17,6 +17,24 @@ export interface StoredSource extends SourceFile {
   parsedAt: string;
 }
 
+export interface StoredSession {
+  harness: HarnessId;
+  sessionId: string;
+  parentSessionId: string | null;
+  isSubagent: boolean;
+}
+
+export interface StoredCalibration {
+  harness: HarnessId;
+  harnessVersion: string;
+  model: string;
+  projectPath: string;
+  prefixTokens: number;
+  measuredAt: string;
+  source: string;
+  sessionId: string;
+}
+
 interface CallFilter {
   harness?: HarnessId;
   sessionId?: string;
@@ -92,6 +110,26 @@ export class Store {
 
   listSources(): StoredSource[] {
     return this.#db.prepare(`SELECT ${sourceColumns} FROM sources ORDER BY file`).all() as unknown as StoredSource[];
+  }
+
+  listSessions(): StoredSession[] {
+    const rows = this.#db.prepare(`SELECT harness, session_id AS sessionId, parent_session_id AS parentSessionId,
+      is_subagent AS isSubagent FROM sessions ORDER BY harness, session_id`).all() as unknown as
+      (Omit<StoredSession, 'isSubagent'> & { isSubagent: number })[];
+    return rows.map(row => ({ ...row, isSubagent: row.isSubagent === 1 }));
+  }
+
+  insertCalibration(calibration: StoredCalibration): void {
+    const { harness, harnessVersion, model, projectPath, prefixTokens, measuredAt, source, sessionId } = calibration;
+    this.#db.prepare(`INSERT INTO calibrations
+      (harness, harness_version, model, project_path, prefix_tokens, measured_at, source, session_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(harness, harnessVersion, model, projectPath, prefixTokens, measuredAt, source, sessionId);
+  }
+
+  listCalibrations(): StoredCalibration[] {
+    return this.#db.prepare(`SELECT harness, harness_version AS harnessVersion, model, project_path AS projectPath,
+      prefix_tokens AS prefixTokens, measured_at AS measuredAt, source, session_id AS sessionId
+      FROM calibrations ORDER BY measured_at, harness, session_id`).all() as unknown as StoredCalibration[];
   }
 
   /** Returns the number of new canonical call keys, or null if the expected source changed. */

@@ -1,6 +1,6 @@
 # Local SQLite store
 
-The default database is `~/.token-autopsy/store.sqlite`. Set `TOKEN_AUTOPSY_HOME` to use a different directory, or pass the database filename to `openStore(path)`. Opening the database applies schema version 1 idempotently. The store rejects unsupported schema versions before changing the database.
+The default database is `~/.token-autopsy/store.sqlite`. Set `TOKEN_AUTOPSY_HOME` to use a different directory, or pass the database filename to `openStore(path)`. Opening a v1 store adds the calibrations table and updates the schema version in one transaction. New stores start at v2. The store rejects unsupported schema versions before changing the database.
 
 SQL `NULL` means unknown or unreported. An explicit zero token count remains `0`, and an explicit false boolean remains `0`. The same distinction holds inside the JSON totals and when `readCalls()` reconstructs a call.
 
@@ -9,7 +9,7 @@ SQL `NULL` means unknown or unreported. An explicit zero token count remains `0`
 | Column | Meaning |
 | --- | --- |
 | `key` | Unique metadata key. |
-| `value` | Text value. The `schema_version` row contains `1`. |
+| `value` | Text value. The `schema_version` row contains `2`. |
 
 ## `sources`
 
@@ -89,3 +89,18 @@ The primary key is `(harness, call_key, source_file, idx)`. Removing an occurren
 The view exposes the columns of `call_occurrences` for one row per `(harness, call_key)`. A Claude Code response may appear under the same message ID in several files after a resume or fork. Its canonical occurrence comes from the file with the earliest `sources.first_timestamp`. Unknown timestamps sort after known timestamps. Ties use `source_file` in ascending order. The rule depends on the source contents and path, so re-ingesting an unchanged original preserves the same canonical source.
 
 Join tool rows on all three columns `(harness, call_key, source_file)` to attach tools from the canonical occurrence. `readCalls({ harness, sessionId })` uses that join and returns tools in `idx` order. Either filter may be omitted. The returned calls use the resolved session metadata from `sessions`.
+
+## `calibrations`
+
+One measurement per `(harness, session_id)`. Measurements retain their provenance independently of subsequent ingests.
+
+| Column | Meaning |
+| --- | --- |
+| `harness` | Harness used for calibration. |
+| `harness_version` | Version reported by the harness executable. |
+| `model` | Model ID reported by the first call. |
+| `project_path` | Normalized absolute calibration working directory. |
+| `prefix_tokens` | Sum of uncached input, cache reads, and aggregate cache writes for the first call. |
+| `measured_at` | UTC timestamp when the measurement was recorded. |
+| `source` | Filename and line of the call used for the measurement. |
+| `session_id` | Native session used for the calibration. |

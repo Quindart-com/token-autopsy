@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const schema = `
   CREATE TABLE IF NOT EXISTS sources (
@@ -78,6 +78,20 @@ const schema = `
     );
 `;
 
+const calibrationsSchema = `
+  CREATE TABLE IF NOT EXISTS calibrations (
+    harness TEXT NOT NULL,
+    harness_version TEXT NOT NULL,
+    model TEXT NOT NULL,
+    project_path TEXT NOT NULL,
+    prefix_tokens INTEGER NOT NULL CHECK (prefix_tokens BETWEEN 0 AND 9007199254740991),
+    measured_at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    PRIMARY KEY (harness, session_id)
+  ) STRICT;
+`;
+
 export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -95,10 +109,12 @@ export function applySchema(db: DatabaseSync): void {
   inTransaction(db, () => {
     db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT');
     const version = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()?.value;
-    if (version !== undefined && version !== String(SCHEMA_VERSION)) {
-      throw new Error(`Unsupported store schema version ${String(version)}. Expected ${SCHEMA_VERSION}.`);
+    if (version !== undefined && version !== '1' && version !== String(SCHEMA_VERSION)) {
+      throw new Error(`Unsupported store schema version ${String(version)}. Supported versions are 1 and ${SCHEMA_VERSION}.`);
     }
     db.exec(schema);
-    db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)").run(String(SCHEMA_VERSION));
+    db.exec(calibrationsSchema);
+    db.prepare(`INSERT INTO meta (key, value) VALUES ('schema_version', ?)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value`).run(String(SCHEMA_VERSION));
   });
 }
