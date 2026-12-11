@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseClaudeCode } from '../adapters/harness/claude-code.ts';
 import { parseCodex } from '../adapters/harness/codex.ts';
-import { discoverClaudeCodeLogs, discoverCodexLogs } from '../adapters/harness/discover.ts';
+import { defaultCodexRoots, discoverClaudeCodeLogs, discoverCodexLogs } from '../adapters/harness/discover.ts';
 import type { ParseResult } from '../adapters/harness/result.ts';
 import type { HarnessId } from '../core/types.ts';
 import type { SourceFile, Store } from './store.ts';
@@ -57,7 +57,7 @@ export async function ingest(
 ): Promise<IngestSummary> {
   const roots = {
     'claude-code': resolve(claudeRoot ?? join(homedir(), '.claude', 'projects')),
-    codex: resolve(codexRoot ?? join(homedir(), '.codex', 'sessions')),
+    codex: codexRoot === undefined ? defaultCodexRoots().map((root) => resolve(root)) : [resolve(codexRoot)],
   };
   const [claudeFiles, codexFiles] = await Promise.all([
     discoverClaudeCodeLogs(roots['claude-code']), discoverCodexLogs(roots.codex),
@@ -111,7 +111,7 @@ export async function ingest(
 
   const discovered = new Set([...claudeFiles, ...codexFiles]);
   for (const { file, harness } of store.listSources()) {
-    if (!discovered.has(file) && underRoot(file, roots[harness]) && !(await fileVersion(harness, file))) {
+    if (!discovered.has(file) && [roots[harness]].flat().some((root) => underRoot(file, root)) && !(await fileVersion(harness, file))) {
       vanished.add(file);
     }
   }
