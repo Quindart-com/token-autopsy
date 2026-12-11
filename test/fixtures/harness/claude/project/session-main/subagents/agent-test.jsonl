@@ -1,0 +1,1 @@
+{"type":"assistant","sessionId":"session-main","agentId":"test","requestId":"req-child","timestamp":"2026-01-01T00:00:01.000Z","message":{"id":"msg-child","model":"test-claude","usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0},"output_tokens":2}}}
