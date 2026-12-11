@@ -46,6 +46,6 @@ API keys, or raw user data. Tests use synthetic fixtures only.
 - Local-first. No hosted services, telemetry, analytics, auth or cloud dependencies.
 - Ask before: adding a harness, changing the schema, adding a dependency, expanding scope.
 - If you spot a design flaw in an approved milestone, write it down and ask; do not silently fix.
-- Commit messages name the milestone item they satisfy, e.g. `M1.3: add SQLite schema v1`.
+- Commit messages describe what was done in plain language ("Add SQLite store schema"); no milestone prefixes.
 - **Authorship:** the owner is the sole author. No `Co-Authored-By` or other attribution trailers,
   and no mention of the tools or assistants used to build this, in commits, PRs, code, or docs.
