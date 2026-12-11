@@ -19,7 +19,7 @@ Do not use trace/span terminology. Do not build a general debugging dashboard.
   with no reference to the private repo — no imports, submodules, paths, URLs or data from it.
   If you find yourself needing something from it, stop and report a design error.
 
-## M1 architecture (approved 2026-12-11)
+## Architecture
 - **Task structure** comes from the T3 Code local state database, opened strictly read-only:
   threads, runs, turns, tool calls, sub-agents, errors, compactions. Its schema is private to T3,
   so the adapter checks the schema version and refuses to run on a mismatch rather than guess.
@@ -31,7 +31,7 @@ Do not use trace/span terminology. Do not build a general debugging dashboard.
   teardown can be shown inside T3. Separate tool; no changes to T3 itself.
 - Runtime: TypeScript on Node 22+, **zero runtime dependencies** (`node:sqlite` built in).
   Dev dependencies need a one-sentence justification.
-- No network calls at all in M1.
+- No network calls except when the user explicitly runs an agent (`calibrate`, `bench run`).
 
 ## This repo MUST NOT contain
 Accumulated datasets, index numbers, benchmark result archives, internal notes, secrets,
