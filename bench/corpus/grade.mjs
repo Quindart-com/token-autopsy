@@ -39,10 +39,10 @@ export function protectedFiles(workspace, record, hashes) {
 // Process limits only guard against hangs; they include Node startup, which varies widely between
 // machines, so they are generous. Speed requirements are measured inside the process (budgetMs).
 export function runNode(directory, args, { input, timeout = 10000, read = [] } = {}) {
-  // The permission model checks resolved paths; temp folders are symlinks on some systems
-  // (e.g. /var -> /private/var), so grant and run from the real path.
+  // Temp folders are symlinks on some systems (e.g. /var -> /private/var). Grant both the path as
+  // given and its resolved form, and run from the resolved workspace.
   const workspace = realpathSync(directory);
-  read = read.map(path => realpathSync(path));
+  read = [...new Set([directory, ...read, ...read.map(path => realpathSync(path))])];
   const env = { ...process.env };
   delete env.NODE_OPTIONS;
   delete env.NODE_PATH;
