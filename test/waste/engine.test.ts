@@ -38,7 +38,7 @@ test('W-RESEND accepts equal contexts and an aggregate write count with no TTL i
     call('b', { inputUncached: 3, cacheRead: 2, cacheWrite: 7, cacheWrite5m: null, cacheWrite1h: null }),
   ], [calibration()], {}, price);
   assert.deepEqual(line(result, 'b', 'W-RESEND').tokens, tokens({ inputUncached: 3, cacheWriteUntyped: 7 }));
-  assert.deepEqual(line(result, 'b', 'C-BASE').tokens, tokens({ cacheRead: 2, cacheWrite5m: null, cacheWrite1h: null }));
+  assert.deepEqual(line(result, 'b', 'C-BASE').tokens, tokens({ cacheRead: 2 }));
 });
 
 test('W-RESEND skips separate sessions, compaction, and shrinking context, and records why', () => {
@@ -226,10 +226,10 @@ test('unknowns propagate per class and in total while partial line costs remain 
     call('b', { output: 4 }, { sessionId: 'another' }),
   ], [calibration()], {}, (entry) => entry.callKey === 'a' ? price(entry) : { ratesPerMTok: null, rateId: null });
   assert.deepEqual(result.totals.overall.tokens, tokens({
-    inputUncached: null, cacheWrite5m: 2, cacheWrite1h: null, cacheWriteUntyped: 3, output: 9,
+    inputUncached: null, cacheWrite5m: 2, cacheWrite1h: 0, cacheWriteUntyped: 3, output: 9,
   }));
   assert.deepEqual(result.totals.overall.cost, {
-    inputUncached: null, cacheRead: 0, cacheWrite5m: 0.00001, cacheWrite1h: null, cacheWriteUntyped: null,
+    inputUncached: null, cacheRead: 0, cacheWrite5m: 0.00001, cacheWrite1h: 0, cacheWriteUntyped: null,
     output: null, total: null,
   });
   assert.equal(result.totals.overall.knownCost, 0.00011);

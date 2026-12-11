@@ -18,7 +18,7 @@ function readCounters(raw: Record<string, unknown> | null): CodexCounters {
 }
 
 export async function parseCodex(file: string): Promise<CodexParseResult> {
-  const filenameId = /^rollout-(?:.*-)?([\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})\.jsonl$/i
+  const filenameId = /^rollout-(?:.*-)?([\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})\.jsonl(?:\.zst)?$/i
     .exec(basename(file))?.[1] ?? null;
   const result: CodexParseResult = {
     calls: [],

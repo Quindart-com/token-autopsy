@@ -41,7 +41,11 @@ test('conserves every reported class across 800 seeded random calls', () => {
     Object.freeze(generated.usage);
     Object.freeze(generated.toolCalls);
     Object.freeze(generated);
-    const expected = tokens({ inputUncached, cacheRead, cacheWrite5m, cacheWrite1h, cacheWriteUntyped, output });
+    // A TTL part the provider did not report is 0 when the aggregate is known; the remainder is untyped.
+    const part = (value: number | null) => value ?? (cacheWrite !== null ? 0 : null);
+    const expected = tokens({
+      inputUncached, cacheRead, cacheWrite5m: part(cacheWrite5m), cacheWrite1h: part(cacheWrite1h), cacheWriteUntyped, output,
+    });
     return { generated, expected };
   });
   const parents = [

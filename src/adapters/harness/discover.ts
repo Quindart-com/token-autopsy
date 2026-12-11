@@ -3,14 +3,23 @@ import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { createZstdDecompress } from 'node:zlib';
 import type { ParseResult } from './result.ts';
 
 export function discoverClaudeCodeLogs(root = join(homedir(), '.claude', 'projects')): Promise<string[]> {
   return discover(root, (name) => name.endsWith('.jsonl'));
 }
 
-export function discoverCodexLogs(root = join(homedir(), '.codex', 'sessions')): Promise<string[]> {
-  return discover(root, (name) => name.startsWith('rollout-') && name.endsWith('.jsonl'));
+/** Default Codex log roots: live sessions, and sessions Codex has archived (some zstd-compressed). */
+export const defaultCodexRoots = (): string[] => [
+  join(homedir(), '.codex', 'sessions'),
+  join(homedir(), '.codex', 'archived_sessions'),
+];
+
+export async function discoverCodexLogs(roots: string | string[] = defaultCodexRoots()): Promise<string[]> {
+  const found = await Promise.all((Array.isArray(roots) ? roots : [roots]).map((root) =>
+    discover(root, (name) => name.startsWith('rollout-') && (name.endsWith('.jsonl') || name.endsWith('.jsonl.zst')))));
+  return [...new Set(found.flat())].sort();
 }
 
 async function discover(root: string, matches: (name: string) => boolean): Promise<string[]> {
@@ -36,7 +45,9 @@ export function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 export async function* readLogRows(file: string, result: Pick<ParseResult, 'skippedLines'>) {
-  const input = createReadStream(file, { encoding: 'utf8' });
+  const raw = createReadStream(file);
+  const input = file.endsWith('.zst') ? raw.pipe(createZstdDecompress()) : raw;
+  input.setEncoding('utf8');
   const lines = createInterface({ input, crlfDelay: Infinity });
   let line = 0;
   try {
@@ -55,5 +66,6 @@ export async function* readLogRows(file: string, result: Pick<ParseResult, 'skip
   } finally {
     lines.close();
     input.destroy();
+    raw.destroy();
   }
 }

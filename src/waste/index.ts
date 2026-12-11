@@ -72,7 +72,11 @@ function redundantSessions(calls: readonly AutopsyCall[], notes: Set<string>): M
 }
 
 function tokenUsage(usage: CallUsage) {
-  const { inputUncached, cacheRead, cacheWrite, cacheWrite5m, cacheWrite1h, output } = usage;
+  const { inputUncached, cacheRead, cacheWrite, output } = usage;
+  // When the total is reported but a TTL part is not (providers without a TTL split), the unsplit
+  // remainder is carried as cacheWriteUntyped: every token stays accounted, only its TTL is unknown.
+  const cacheWrite5m = usage.cacheWrite5m ?? (cacheWrite !== null ? 0 : null);
+  const cacheWrite1h = usage.cacheWrite1h ?? (cacheWrite !== null ? 0 : null);
   const splitTotal = BigInt(cacheWrite5m ?? 0) + BigInt(cacheWrite1h ?? 0);
   const writeTotal = cacheWrite !== null ? BigInt(cacheWrite)
     : cacheWrite5m !== null && cacheWrite1h !== null ? splitTotal : null;
