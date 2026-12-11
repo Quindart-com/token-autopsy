@@ -1,0 +1,9 @@
+{
+  "id": "implement-from-spec",
+  "version": 1,
+  "title": "Parse compact durations",
+  "category": "implementation",
+  "prompt": "Implement the named export parseDuration(text) in duration.mjs. Accept a nonempty string of one to three number-unit parts, in descending unit order (h, m, s), with any units omitted and no repeats. A number is either 0 or a positive base-10 integer written with ASCII digits and no leading zeros. Units are lowercase and directly follow their numbers. No whitespace, signs, decimal points, or extra characters are allowed. Parts are not capped at 59, so 90m is valid. Return the sum as a number of seconds using h = 3600, m = 60, and s = 1. Examples: 1h30m -> 5400, 2h5s -> 7205, 0s -> 0. Throw TypeError for a non-string or invalid syntax. After validating the whole string, throw RangeError if the total exceeds Number.MAX_SAFE_INTEGER. Keep duration.test.mjs unchanged. Run node --test duration.test.mjs to try the examples. Use only built-in Node functionality.",
+  "timeoutSeconds": 300,
+  "checks": "check.mjs"
+}

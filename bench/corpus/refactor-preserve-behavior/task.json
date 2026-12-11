@@ -1,0 +1,9 @@
+{
+  "id": "refactor-preserve-behavior",
+  "version": 1,
+  "title": "Share money formatting",
+  "category": "refactor",
+  "prompt": "Refactor billing.mjs so the duplicated amount validation and dollar formatting live in a shared function declaration named formatMoney(cents). Keep the existing formatInvoice(customer, cents) and formatRefund(customer, cents) function declarations and named exports. Each should pass cents directly to formatMoney(cents) and use the returned string in its existing message, with no other use of cents in either wrapper. Both functions must behave as before: interpolate customer as given, format a nonnegative safe integer number of cents with a dollar sign and exactly two decimal places, and throw RangeError with the existing message for invalid amounts. formatMoney may stay private. Leave billing.test.mjs unchanged and run it with node --test billing.test.mjs. Use only built-in Node functionality.",
+  "timeoutSeconds": 300,
+  "checks": "check.mjs"
+}

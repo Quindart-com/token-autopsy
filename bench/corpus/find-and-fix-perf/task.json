@@ -1,0 +1,9 @@
+{
+  "id": "find-and-fix-perf",
+  "version": 1,
+  "title": "Speed up ordered string deduplication",
+  "category": "performance",
+  "prompt": "Speed up the named export uniqueLabels(labels) in labels.mjs so it can handle at least 120,000 distinct strings within a few seconds on a typical development machine. The input is an array of strings. Return a new array of distinct labels in first-occurrence order, using exact case-sensitive string equality. Do not mutate the input. Preserve behavior for empty input and duplicates. Leave labels.test.mjs unchanged. Run node --test labels.test.mjs to check the examples. Use only built-in Node functionality.",
+  "timeoutSeconds": 300,
+  "checks": "check.mjs"
+}
