@@ -26,7 +26,7 @@ grade((workspace, record) => {
   try {
     const run = source => {
       writeFileSync(join(trial, module), source);
-      return runNode(trial, ['--test', '--experimental-test-isolation=none', '--test-reporter=tap', tests]);
+      return runNode(trial, ['--test', '--experimental-test-isolation=none', '--test-reporter=tap', tests], { timeout: 15000 });
     };
     copyFileSync(submitted, join(trial, tests));
     const baseline = run(original);

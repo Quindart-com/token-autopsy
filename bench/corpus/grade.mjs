@@ -36,7 +36,11 @@ export function protectedFiles(workspace, record, hashes) {
     changed.length ? `Missing or modified: ${changed.join(', ')}` : 'Protected files match the starter.');
 }
 
-export function runNode(workspace, args, { input, timeout = 2000, read = [] } = {}) {
+export function runNode(directory, args, { input, timeout = 2000, read = [] } = {}) {
+  // The permission model checks resolved paths; temp folders are symlinks on some systems
+  // (e.g. /var -> /private/var), so grant and run from the real path.
+  const workspace = realpathSync(directory);
+  read = read.map(path => realpathSync(path));
   const env = { ...process.env };
   delete env.NODE_OPTIONS;
   delete env.NODE_PATH;
