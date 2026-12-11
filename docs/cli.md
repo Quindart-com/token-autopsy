@@ -16,6 +16,7 @@ Each invocation of a command with `--json` produces one JSON object on stdout.
 | `waste` | `task`, `taxonomyVersion`, `priceTableVersion`, `rules`, `lines`, `totals`, `coverage` |
 | `calibrate` | `harness`, `harnessVersion`, `model`, `projectPath`, `prefixTokens`, `measuredAt`, `source`, `sessionId` |
 | `bench summarize` | `tasks` and `overall` comparison groups |
+| `index show` | `methodologyVersion`, version lists, `attemptDateRange`, and `groups` |
 
 `tasks` defaults to 20 results, newest first. Its `--since` filter accepts an ISO date or a timestamp with a timezone and includes results at the boundary. `ingest`, `tasks`, `report`, and `waste` refresh the store incrementally. `report --no-ingest` uses the existing store.
 
@@ -44,6 +45,32 @@ token-autopsy bench validate
 ```
 
 Repeat `--harness` to compare configurations and `--task` to select corpus tasks. The defaults are all six tasks and one repetition per configuration. `bench run` prints a spending notice and requires `--yes` before opening the store or starting the harnesses. Choose an output directory for the archives. `bench summarize` reads its `results.jsonl` and `bench validate` checks each starter and reference solution locally. See [benchmarking methodology](benchmarking.md) for grading, archives, and how unknown costs affect the comparison.
+
+## Index
+
+```text
+token-autopsy index build <benchmark dir>... --out <snapshot.json> [--history <history.jsonl>]
+token-autopsy index show <snapshot.json> [--json]
+```
+
+`index build` reads each directory's `manifest.json` and `results.jsonl`, writes a new snapshot,
+and prints the comparison table. It refuses to replace an existing snapshot. `--history` appends
+the complete snapshot as one JSON line. `index show` reads the saved snapshot and prints the same
+table or a JSON object.
+
+The manifest defines the declared corpus. When an archive contains older task versions or tasks
+outside its current manifest, the index uses each configuration's observed task-version combinations
+for those historical comparisons, as in `bench summarize`. Attempt versions come from the result
+records because the manifest describes the latest invocation. Duplicate attempts are matched by run
+ID when present, by the benchmark session ID in current archives, or by their recorded facts when
+the attempt has no session.
+
+Each comparison records its task versions and separates full-coverage rankings, partial coverage,
+and unranked entries. The JSON includes each configuration's per-task attempt counts, success rate,
+cost per success, waste share, and median wall time. An incomplete entry shows the sum of known
+attempt costs as a lower bound. A comparison with mixed taxonomy or price table versions has no
+rankings. The index cost uses floating-point logarithms for the geometric mean and rounds the result
+to 0.00000001 USD. See the [index methodology](index-methodology.md) for the eligibility and ranking rules.
 
 ## MCP over stdio
 
