@@ -75,6 +75,12 @@ export interface TaskItem {
   completedAt: string | null;
 }
 
+/** A harness-native session linked to a run; the join key to ModelCall.sessionId. */
+export interface TaskHarnessSession {
+  harness: HarnessId;
+  sessionId: string;
+}
+
 /** One run (user prompt to final answer) inside a T3 thread. */
 export interface TaskRun {
   id: string;
@@ -83,8 +89,11 @@ export interface TaskRun {
   /** Raw T3 provider/driver id, kept verbatim even when not a supported harness. */
   driver: string | null;
   model: string | null;
-  /** Harness-native session ids this run is linked to; the join key to ModelCall.sessionId. */
-  harnessSessionIds: string[];
+  /**
+   * Harness-native sessions this run is linked to. A run can span harnesses when an attempt
+   * on one harness was superseded by an attempt on another.
+   */
+  harnessSessions: TaskHarnessSession[];
   startedAt: string | null;
   completedAt: string | null;
   items: TaskItem[];
@@ -97,4 +106,6 @@ export interface Task {
   projectPath: string | null;
   createdAt: string | null;
   runs: TaskRun[];
+  /** Items T3 recorded with no run (e.g. native sub-agent child threads). */
+  unassignedItems: TaskItem[];
 }
