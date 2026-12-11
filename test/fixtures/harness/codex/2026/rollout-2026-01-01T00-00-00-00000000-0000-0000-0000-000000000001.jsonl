@@ -1,0 +1,11 @@
+{"type":"session_meta","payload":{"id":"00000000-0000-0000-0000-000000000001","source":{"subagent":{"thread_spawn":{"parent_thread_id":"parent-codex"}}}}}
+{"type":"turn_context","payload":{"model":"test-model-a"}}
+{"type":"event_msg","payload":{"type":"token_count","info":null}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:04.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":100,"cached_input_tokens":40,"cache_write_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":5,"total_tokens":120},"total_token_usage":{"input_tokens":300,"cached_input_tokens":80,"cache_write_input_tokens":0,"output_tokens":60,"reasoning_output_tokens":11,"total_tokens":360}}}}
+{broken
+{"type":"event_msg","timestamp":"2026-01-01T00:00:06.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":100,"cached_input_tokens":40,"cache_write_input_tokens":0,"output_tokens":20,"reasoning_output_tokens":5,"total_tokens":120},"total_token_usage":{"input_tokens":300,"cached_input_tokens":80,"cache_write_input_tokens":0,"output_tokens":60,"reasoning_output_tokens":11,"total_tokens":360}}}}
+{"type":"turn_context","payload":{"model":"test-model-b"}}
+{"type":"turn_context","payload":{}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:08.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":10,"cache_write_input_tokens":0,"output_tokens":7,"reasoning_output_tokens":2,"total_tokens":57},"total_token_usage":{"input_tokens":350,"cached_input_tokens":90,"cache_write_input_tokens":0,"output_tokens":67,"reasoning_output_tokens":13,"total_tokens":417}}}}
+{"type":"event_msg","payload":{"type":"token_count","info":null}}
+{"type":"event_msg","timestamp":"2026-01-01T00:00:10.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":10,"cache_write_input_tokens":0,"output_tokens":7,"reasoning_output_tokens":2,"total_tokens":57},"total_token_usage":{"input_tokens":350,"cached_input_tokens":90,"cache_write_input_tokens":0,"output_tokens":67,"reasoning_output_tokens":13,"total_tokens":417}}}}
