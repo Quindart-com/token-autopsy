@@ -1,7 +1,7 @@
 # Token Autopsy Waste Taxonomy
 
-- **Version:** 0.1.0-draft
-- **Status:** DRAFT — not yet approved. Rule ids are stable once approved; definitions change only with a version bump.
+- **Version:** 0.1.0
+- **Status:** Published. Rule ids are stable; a definition changes only with a version bump.
 - **Cite as:** Token Autopsy Waste Taxonomy v0.1, rule `<RULE-ID>`.
 
 ## 1. Purpose
@@ -72,7 +72,7 @@ kinds of waste. Every cost line Token Autopsy prints cites exactly one rule id f
 
 - **Definition.** The part of the fixed prompt prefix (system prompt, tool definitions, and project
   instruction files) above a threshold *T*, re-paid on every call of the session.
-- **Measurement (proposed, needs decision).** The prefix size *P* is measured, not estimated, with a
+- **Measurement.** The prefix size *P* is measured, not estimated, with a
   calibration run: one call with a one-word prompt, for the same harness version, model and project
   directory. The first call's reported context size is *P*. Calibrations are stored with their provenance.
   With no matching calibration, the rule yields `unknown`.
@@ -89,14 +89,23 @@ kinds of waste. Every cost line Token Autopsy prints cites exactly one rule id f
 - **Formula.** All tokens of all calls in the redundant sub-agent's session.
 - **Bound.** lower-bound. Near-duplicate spawns are not counted in v0.1.
 
-## 5. Open questions for v0.1 approval
+## 5. Decisions recorded for v0.1
 
-1. `W-SYSPROMPT`: accept calibration runs as the measurement method, and the default *T* = 10,000?
-2. `W-TOOLFAIL`: is the issuing call's output the right thing to count, or should the rule be left as
-   tokens-unknown until per-result sizes are measurable?
-3. `W-SPAWN`: is "identical instructions" the right definition of redundant, or should a spawn whose
-   result is never used also count?
+1. `W-SYSPROMPT` is measured by calibration runs, never inferred from ordinary calls, because the
+   harness logs do not report the fixed prefix separately. Default *T* = 10,000 tokens.
+2. `W-TOOLFAIL` counts the issuing call's output share as a lower bound. Reading the error result is
+   left uncounted until a per-result size is reported by a harness.
+3. `W-SPAWN` counts only byte-identical normalized instructions. A spawn whose result goes unused is a
+   candidate for a later version; "unused" is not observable from the logs with certainty.
+4. Calls served at a non-standard speed or service tier (for example fast mode) are priced only when
+   the price table has a rate for that tier; otherwise their cost is `unknown`.
 
-## 6. Changelog
+## 6. Reading the numbers
 
-- 0.1.0-draft (2026-12-11) — first draft: C-BASE, W-RESEND, W-TOOLFAIL, W-SYSPROMPT, W-SPAWN.
+Dollar figures are API-equivalent list prices: what the reported usage would cost at the provider's
+published per-token rates. Subscription plans are not billed per token, so for them the figure is a
+comparable measure of consumption, not an invoice.
+
+## 7. Changelog
+
+- 0.1.0 (2026-12-11) — first published version: C-BASE, W-RESEND, W-TOOLFAIL, W-SYSPROMPT, W-SPAWN.
