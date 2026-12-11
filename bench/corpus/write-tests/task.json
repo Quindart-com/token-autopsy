@@ -1,0 +1,9 @@
+{
+  "id": "write-tests",
+  "version": 1,
+  "title": "Test shipping prices",
+  "category": "test-writing",
+  "prompt": "Write tests in shipping.test.mjs for the named export shippingCost(subtotalCents, expedited = false) from shipping.mjs. The subtotal is a nonnegative safe integer number of cents, and an invalid subtotal throws RangeError. Standard shipping costs 599 cents below a subtotal of 5000 cents and is free starting at exactly 5000 cents. Expedited shipping adds 1200 cents to the standard cost even when standard shipping is free. Treat expedited as a boolean. Cover the free-shipping boundary, expedited shipping on a free standard order, and rejection of negative subtotals. Use node:test and node:assert/strict to test observable behavior through the exported function. Leave shipping.mjs unchanged and keep all tests in shipping.test.mjs. Run node --test shipping.test.mjs. Use no dependencies.",
+  "timeoutSeconds": 300,
+  "checks": "check.mjs"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "fix-failing-test",
+  "version": 1,
+  "title": "Fix page counts for partial pages",
+  "category": "bug-fix",
+  "prompt": "Fix pageCount(totalItems, pageSize) in pages.mjs. It returns the number of pages needed to hold all items. A final partially filled page counts as one page, and zero items require zero pages. Both arguments must be safe integers. totalItems must be at least zero and pageSize must be positive. Throw RangeError for any invalid argument. Keep the named export and leave pages.test.mjs unchanged. Run the visible test with node --test pages.test.mjs. Use only built-in Node functionality.",
+  "timeoutSeconds": 300,
+  "checks": "check.mjs"
+}

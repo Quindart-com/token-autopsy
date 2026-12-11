@@ -1,0 +1,9 @@
+{
+  "id": "add-cli-flag",
+  "version": 1,
+  "title": "Add a line count flag",
+  "category": "cli-change",
+  "prompt": "Add --count to lines.mjs. Accept node lines.mjs <file> and node lines.mjs --count <file>. A file argument must be nonempty and must not start with --. The default mode must keep printing the trimmed, nonempty lines from a UTF-8 file, in order, one per line. With --count print only the number of those lines followed by a newline, including 0 for a file with no such lines. Use LF between output lines and accept LF and CRLF in the input. Both modes exit 0 with empty stderr on success. Missing, extra, misplaced, or unknown arguments must print exactly 'Usage: node lines.mjs [--count] <file>' followed by a newline to stderr, produce empty stdout, and exit 2. A valid invocation with an unreadable file keeps the existing exit 1, empty stdout and 'Cannot read file' followed by a newline on stderr. Leave example.txt unchanged. Use only built-in Node functionality.",
+  "timeoutSeconds": 300,
+  "checks": "check.mjs"
+}

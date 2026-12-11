@@ -1,0 +1,4 @@
+  river
+
+stone
+  cloud
